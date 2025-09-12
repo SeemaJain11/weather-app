@@ -1,0 +1,40 @@
+import os
+from dotenv import load_dotenv
+from flask import Flask, render_template, request
+import requests
+
+# Load .env file
+load_dotenv()
+
+API_KEY = os.getenv("OPENWEATHER_KEY")
+if not API_KEY:
+    raise RuntimeError("OPENWEATHER_KEY not set. Please add it in .env")
+
+BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
+
+app = Flask(__name__)
+
+@app.route("/", methods=["GET", "POST"])
+def home():
+    if request.method == "POST":
+        city = request.form["city"].strip()
+        url = f"{BASE_URL}?q={city}&appid={API_KEY}&units=metric"
+        response = requests.get(url).json()
+
+        if response.get("cod") != 200:
+            return render_template("home.html", error="City not found, please try again.")
+
+        weather_data = {
+            "city": response["name"],
+            "country": response["sys"]["country"],
+            "temperature": response["main"]["temp"],
+            "humidity": response["main"]["humidity"],
+            "description": response["weather"][0]["description"].title(),
+            "icon": response["weather"][0]["icon"],
+        }
+        return render_template("weather.html", weather=weather_data)
+
+    return render_template("home.html")
+
+if __name__ == "__main__":
+    app.run(debug=True)
